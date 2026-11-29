@@ -1,5 +1,36 @@
 # Cron Data 3 installation journal
 
+## 2026-11-29: Root disk full, Quentin's Docker pruned
+
+- Root (`/dev/nvme0n1p1`) was at 100% with 4.4 GiB free. The Datadog alert is still muted, so nobody was told.
+- The cause was Quentin's rootless Docker. It builds a new 2.5 GB `billtext-cleanup:q<issue>` image for nearly every task and never removes them. Before the cleanup: 106 images (194 GB), 111 GB of build cache, 139 volumes (24 GB).
+- At Nei's request, as `t3-quentin`: removed build cache older than 24 hours, stopped containers older than 7 days, all volumes that no container used (22.9 GB), images that no container used and that were older than 48 hours, then all build cache (99.3 GB). Running containers and their images were not touched.
+- At Nei's request, deleted `/var/tmp/backlog-10243-dates` (36 GiB), `virgil-consolidation-20261006` (12 GiB) and `cron3-canonical-migration-20261026` (8.9 GiB). Nothing in them had changed for 14 days, and no process had files open in them.
+- Result: 228 GiB free (78% used).
+- `t3-cardoso-neto`'s rootless Docker daemon was running but did not answer `docker system df` (it timed out after 60 s). It was not restarted. It held about 112 GiB on 2026-11-21.
+- Other sizes measured: `/tmp` 48G, `/webapps` 51G, `/var/lib/t3code/cardoso-neto` 91G without Docker, `/var/lib/t3code/quasar` 18G, `/var/log` 5.9G. A full `du` of `/` did not finish in 30 minutes.
+- About 3 hours later, Quentin's Docker had grown back: images went from 58 to 104 GB and build cache from 2.6 to 79 GB, about 25 GB an hour. `billtext_cleanup/Dockerfile` copies `src` before `uv sync`, so any source change rebuilds the 1.31 GB dependency layer.
+- At Nei's request, added `docker-prune.timer` (hourly) and `docker-prune.service` as user units in `t3-quentin`. The first rules (images older than 12 h, build cache above 20 GB) freed 65 GiB: 221 GiB free.
+- Nei asked to keep the cache that builds reuse, so dependencies are not downloaded again. The service now runs `~t3-quentin/.local/bin/docker-prune`:
+  - Always: stopped containers older than 7 days, anonymous volumes, images that no container uses and that are older than 7 days, and build cache not used for 7 days. `buildx prune --filter unused-for` counts from the last use, so layers and the uv cache mount that each build reuses stay.
+  - Only when root has less than 200 GiB free: images that no container uses and that are older than 12 h, then `buildx prune --min-free-space 200GB --reserved-space 30GB`. It removes the least recently used build cache first, so the single-use `uv sync` layers go before the shared base layers.
+  - Docker uses the containerd snapshotter, so images and build cache share layers. Removing only one of them frees less than `docker system df` shows.
+  - `buildx` exists only in `~t3-quentin/.docker/cli-plugins`. The system `docker builder prune` falls back to the legacy builder and has no `--max-used-space`.
+  - Logs: `sudo journalctl _UID=987 _SYSTEMD_USER_UNIT=docker-prune.service -o cat`.
+- At Nei's request, restarted `t3-cardoso-neto`'s rootless Docker. It took 16 s, and the API answers again. It stopped 12 dev containers that had run for 12 to 14 days and had no restart policy: `quorum-site-craft-ma-docket-merge-marker-*` (6), `quartzite-parity-*` (3), `quorum-site-census-newest-stats-year-*` (2) and `repair-recovery-az10842-20261111`. Their names are in `~t3-cardoso-neto/.local/state/docker-running-before-restart-20261129.txt`; `docker start $(cat <file>)` brings them back. After the restart: 63 images (53 GB, 33 GB unused), 46 stopped containers, 294 volumes (29 GB, 24 GB unused), 2.9 GB build cache. Then, at Nei's request ("nothing we can't rebuild"), pruned all stopped containers, all unused volumes (28.9 GB) and all unused images (52.1 GB) in that account. That includes the 12 dev containers, so the saved list no longer restores anything. Build cache (3.9 GB) was kept. Root: 295 GiB free (71%).
+
+## 2026-11-27: Removed the private-gateway Claude instance
+
+- At Nei's request, removed the `claudeAgentPrivate` ("Claude (private gateway)") provider instance from Cardoso's T3 `settings.json`. It used `https://shushingface-admin.quorum.us`. The `claudeAgent` instance already uses the public host. Backup: `settings.json.bak-20261127T021110Z-drop-claudeAgentPrivate`. One idle thread ("Connect Tungsten Slack Threads to T3", last active 2026-11-20) used it; no schedules did. Deleted its stale status cache, `~/.t3/caches/claudeAgentPrivate.json`.
+- Audit: no current agent configuration on the VM refers to the admin host, and no running process has it in its environment or connects to the internal ALB. The only matches are old Codex shell snapshots in Quentin's account and the `data/actacollecta/bill-schedule-migration-20260929/` snapshots. Quentin's and Quasar's T3 restarted after the 2026-11-24 switch.
+
+## 2026-11-25: Quasar orphan worktrees
+
+- Cause: account homes were private (`/var/lib/t3code/{quasar,quentin}` 0700, Cardoso's `.t3` and `.t3/worktrees` 0700). A plain `git worktree prune` in the shared store, which T3 runs after an already-gone removal and in `restoreMissingWorktree`, unregistered every worktree that the account could not stat. Quentin's T3 removed the admin dirs of all unlocked Quasar worktrees; only locked ones survived. A prune from Quasar or Cardoso would have removed 5,606 Quentin registrations.
+- Prevention: added ACL `group:src:--x` (traverse only) to those five directories. After the change, a dry-run prune lists 0 entries for Quentin and 1 for Quasar and Cardoso (`t3-recover-9926-*`, under Quentin's private `.t3/recovery-worktrees`). ACL backup: `/var/lib/cron3-worktree-orphans-20261125/acl-before.txt`. Revert: `setfacl -x g:src <dir>` for each.
+- Second cause of the disk use: T3 0.1.11 storage cleanup runs `git worktree remove` with the bare store as cwd and forces `safe.bareRepository=explicit`, so every removal fails (Quentin log: 21,812 such failures, 0 removals). It also keeps orphans as "not a linked worktree".
+- Re-registered 9 orphans of unsettled Quasar threads (`repair.py`); the rest stopped at ENOSPC. Pilot-deleted 20 clean, settled orphans; the pool gained about 0.7 GB (dedup 19x). Scripts, receipts and the plan: `/var/lib/cron3-worktree-orphans-20261125/`.
+
 ## 2026-11-24: Pensaplexa bridge moved to Kubernetes
 
 - The bridge is now the `actacollecta-agent-pensaplexa-bridge` Deployment (PRs #19922, #19923, #19953; Jenkins `agent` builds #1749 and #1750). It runs on the worker's image, so one deploy moves both.

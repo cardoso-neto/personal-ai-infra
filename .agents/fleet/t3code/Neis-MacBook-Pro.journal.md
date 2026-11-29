@@ -1,5 +1,12 @@
 # Nei's MacBook Pro installation journal
 
+## 2026-11-27: Two Gemini (Antigravity) instances
+
+- The `antigravity` instance had `binaryPath` set to the retired ACP server `~/.local/share/antigravity-acp/1.2.1/agy_acp_server.par`; T3 now accepts only the `agy` CLI. Cleared it so T3 finds `~/.local/bin/agy` on `PATH`. Settings backup: `~/.t3/userdata/settings.json.before-gemini-split-*`.
+- Instances: `antigravity` ("Gemini · Personal", `nei.cardoso.neto@gmail.com`) and `antigravity-quorum` ("Gemini · Quorum", `nei.cardoso@quorum.us`), both "Google account" sign-in.
+- `agy` 1.2.12 kept every instance's Google sign-in in one macOS Keychain entry, so signing in to one instance switched the other too. Updated `agy` to 1.5.18 (`agy update`; old binary at `/tmp/agy-1.2.12.bak`). T3 0.1.13 starts 1.5 with `SSH_CONNECTION` set, so the sign-in is kept in each instance's profile instead. See upstream t3code #39485.
+- T3 0.1.13 no longer shows Antigravity limits (upstream #43026, 2026-11-25).
+
 ## 2026-10-21: Stalled inference-proxy tunnel recovered
 
 - Found the Mac's SSH tunnel listening on `127.0.0.1:8317` but returning no data in repeated 4-10 second HTTP probes.

@@ -117,8 +117,9 @@ The `quorum-site` project is `64bf3e95-4f7c-5ac5-991e-b1ce10b8fd18`, rooted at `
 It has full Git history and passed native detached worktree creation/removal.
 The existing updater discovers all shared stores automatically, using each repository's default branch (`main` for `pingdotgg/t3code`).
 The T3 source reference has full history and passed native detached worktree creation/removal; it has no separate T3 project registration.
-Both registered projects also have effective server settings `defaultAutoPull=false` and `defaultThreadEnvMode=worktree`.
-On versions with `projectSettingsFolded=true`, maintain these through `server.updateSettings` project overrides; the legacy project fields alone do not control the effective defaults.
+Questor sets `defaultThreadEnvMode=worktree` and leaves `defaultAutoPull` at its default (`false`) at server level; keep project settings in that one place.
+Its per-project overrides were removed on 2026-11-25 (backup `settings.json.before-drop-project-overrides-*`).
+With `projectSettingsFolded=true`, the legacy project fields do not control the effective defaults.
 Stock auto-pull cannot advance detached, read-only references; leave refreshes to `update-src`.
 Linked worktrees still share Git metadata; filesystem deduplication does not isolate repository configuration or refs.
 The migrated actacollecta store's shared `config` enables `extensions.worktreeConfig`; `core.bare=true` belongs in that store's `config.worktree`, not shared config.

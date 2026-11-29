@@ -97,7 +97,8 @@ Policy and route snapshots are on the desktop under `~/.local/state/quorum-subne
   System Git configuration includes `/src/git-trust.config`; the reference owner maintains this file.
   Stock T3 auto-pull cannot update detached, read-only references; retain `defaultAutoPull=false` and use the source updater.
   Repository projects must effectively default to `worktree`.
-  With folded T3 settings, use `server.updateSettings` project overrides as well as the legacy project fields, preserving other override fields.
+  Quentin and Quasar set these at server level only (`defaultThreadEnvMode=worktree`, `defaultAutoPull` default `false`); their per-project overrides were removed on 2026-11-25 (backup `settings.json.before-drop-project-overrides-*`).
+  Keep project settings at server level; with folded T3 settings, the legacy project fields do not control the effective defaults.
   On 2026-10-25, effective worktree mode and disabled auto-pull were verified for all 111 eligible existing canonical repository registrations (103 Quentin, eight Cardoso).
   Roots and 976 saved thread bindings remained unchanged; legacy and missing-root projects were excluded.
 - Shared project data: `~/data/<project>/`; keep reusable data outside worktrees.

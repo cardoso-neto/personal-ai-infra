@@ -69,9 +69,13 @@ All ten original thread bindings were preserved.
   - Device identity: `/dev/disk/by-id/nvme-Amazon_Elastic_Block_Store_vol0e4226d98e2219e31`.
   - One disk vdev, `ashift=12`, fast dedup enabled.
   - Pool root: `mountpoint=none`, `canmount=off`, `dedup=off`.
-- Private OpenZFS 2.4.1 tools: `/opt/zfs/2.4.1/bin`.
-  - These match the host's preloaded Ubuntu ZFS module 2.4.1.
-  - Inspect the storage unit's `TOOLS_DIR` and `/sys/module/zfs/version` before maintenance.
+- Kernel module: upstream OpenZFS 2.4.4 through DKMS since 2026-12-04 (actacollecta#24745: 2.4.0/2.4.1 dedup writes zero-filled blocks).
+  - DKMS installs into `/lib/modules/<kernel>/updates/dkms`, which depmod prefers over the Ubuntu in-kernel 2.4.1; `AUTOINSTALL` rebuilds it for each new kernel.
+  - Check with `dkms status` and `modinfo -k <kernel> -F filename zfs` before a reboot into a new kernel.
+  - Source: `/usr/src/zfs-2.4.4`.
+- Private OpenZFS tools: `/opt/zfs/2.4.4/bin`, the storage unit's `TOOLS_DIR`.
+  - Build recipe and provenance: `/opt/zfs/2.4.4/share/build-provenance/`; build tree `/var/tmp/zfs-build-20261204/tooling/`.
+  - `/opt/zfs/2.4.1` stays for rollback; it matches only a 2.4.1 module.
 - Dataset properties: `compression=zstd-3`, `dedup=sha256`, `recordsize=128K`, `atime=off`, `sync=standard`.
   - Final datasets use `canmount=noauto`; the scoped startup unit owns mounting.
   - `acltype=posix` enables the shared-source default ACLs; ZFS's default ACL setting was insufficient.
@@ -134,7 +138,8 @@ The user service is `~/.config/systemd/user/t3code.service`; its local HTTP port
 
 The root oneshot is `/etc/systemd/system/cron-data2-zfs-storage.service`.
 It verifies the exact volume, pool GUID, ownership marker, matching tools/module, and dataset properties before mounting the selected datasets.
-An upgrade away from module 2.4.1 requires matching tools and a guard update before restarting Questor.
+The guard requires the `TOOLS_DIR` tools' release (X.Y.Z) to equal the loaded module's release; a mismatch leaves srcpool unmounted and Questor stopped.
+To upgrade: add the DKMS module, build a new tools prefix, point `TOOLS_DIR` at it, then reboot.
 If import is needed, it imports only GUID `12643406911339345213` through the owned device partition, without mounting all datasets.
 Do not substitute a broad pool import or mount command.
 
@@ -160,7 +165,8 @@ The earlier cron-data3 loop-device benchmarks are not measurements of this EBS t
 Cutover checks passed: file/index/HEAD/status and ref preservation for the legacy checkout and ten existing worktrees; a clean detached reference at `origin/master`; native worktree creation/removal; and an offline uv package install into a fresh environment on ZFS.
 The mount guard rejected both a missing cache mount and an exported pool.
 The installed storage service then imported the exact pool and restored all three mounts.
-A host reboot, provider-session resume, and a full project dependency installation were not exercised.
+A full project dependency installation was not exercised.
+The first host reboot (2026-12-04, 2.4.4 upgrade) passed: the guard imported the unexported pool and mounted all three datasets.
 Annex payloads were absent before migration; the trial did not hydrate them.
 
 ## Recovery and rollback

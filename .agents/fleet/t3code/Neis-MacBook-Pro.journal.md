@@ -4,7 +4,10 @@
 
 - The `antigravity` instance had `binaryPath` set to the retired ACP server `~/.local/share/antigravity-acp/1.2.1/agy_acp_server.par`; T3 now accepts only the `agy` CLI. Cleared it so T3 finds `~/.local/bin/agy` on `PATH`. Settings backup: `~/.t3/userdata/settings.json.before-gemini-split-*`.
 - Instances: `antigravity` ("Gemini · Personal", `nei.cardoso.neto@gmail.com`) and `antigravity-quorum` ("Gemini · Quorum", `nei.cardoso@quorum.us`), both "Google account" sign-in.
-- `agy` 1.2.12 kept every instance's Google sign-in in one macOS Keychain entry, so signing in to one instance switched the other too. Updated `agy` to 1.5.18 (`agy update`; old binary at `/tmp/agy-1.2.12.bak`). T3 0.1.13 starts 1.5 with `SSH_CONNECTION` set, so the sign-in is kept in each instance's profile instead. See upstream t3code #39485.
+- Every instance's Google sign-in went to one macOS Keychain entry (service `gemini`, account `antigravity`), so signing in to one instance switched the other too.
+  - T3 runs its own managed `agy` (`~/.t3/tools/antigravity-acp/`, 1.5.18), not `~/.local/bin/agy`. Updating the latter (1.2.12 to 1.5.18) changed nothing for T3.
+  - T3 0.1.13 (upstream #39485) sets `SSH_CONNECTION` so `agy` keeps the sign-in in the profile. Since `agy` 1.5.16 that no longer works on macOS: over SSH, `agy` uses the Keychain whenever it is unlocked.
+  - Fix (2026-11-29): both instances set `AGY_CLI_FORCE_FILE_TOKEN_STORAGE=1` in their T3 environment. Tested on a throwaway profile: without it, an empty profile signed in from the Keychain; with it, `agy` asked for a sign-in. Settings backup: `settings.json.before-agy-file-tokens-*`.
 - T3 0.1.13 no longer shows Antigravity limits (upstream #43026, 2026-11-25).
 
 ## 2026-10-21: Stalled inference-proxy tunnel recovered

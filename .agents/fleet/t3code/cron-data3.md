@@ -106,7 +106,10 @@ Policy and route snapshots are on the desktop under `~/.local/state/quorum-subne
 - VM-specific instructions: `~/agents/AGENTS.md` and Codex's `~/.codex/config.toml`.
   Keep them aligned when changing VM guidance.
 - User tools: `~/.local/bin`; Node/npm maintenance: `~/.local/bin/weekly-updates.sh`.
-- Agent configuration: `~/.claude`, `~/.codex`, and `~/.grok`.
+- Agent configuration: `~/.claude`, `~/.codex`, `~/.grok`, and `~/.pi/agent`.
+- Amazon Ergo (Bedrock, US profiles only): AWS profile `ergo` assumes `quentin-agent-readonly` from the instance role.
+  Pi (`@earendil-works/pi-coding-agent`, pinned, not auto-updated) runs it through `~/.pi/agent/models.json`; run `AWS_PROFILE=ergo pi`.
+  T3 provider instance `pi` sets `AWS_PROFILE=ergo`; T3 0.1.13 needs Pi 1.0.0 or later.
 - Shared inference gateway: [CLIProxyAPI](cliproxyapi.md).
 - Application videos: `/webapps/quorum-site/quorum_data/videos`.
   Inspect `findmnt` and `lsblk` for current storage.

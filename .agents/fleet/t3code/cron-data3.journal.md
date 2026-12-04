@@ -1,5 +1,54 @@
 # Cron Data 3 installation journal
 
+## 2026-12-01: Root IOPS kept at 12,000
+
+- Scheduled check: lower the root volume to 3,000 IOPS if 24 h without swap show it does not need more (rule: p99 under 2,400 IOPS, no long stretch near 3,000).
+- AWS SSO and Teleport had expired, so no CloudWatch 1-minute data. Used `sar -d` (10-minute averages) for `nvme0n1` from 2026-11-30 20:10 to 2026-12-01 20:30 UTC: 147 samples, median 308, p95 1,395, max 2,604 tps. Over 2,400 at 02:40, 03:20 and 07:50 UTC; 03:20-03:30 also had 85-93% util with about 12 MB/s reads.
+- Ten-minute averages of 2,600 mean one-minute peaks above that, so 3,000 would cap the disk again. Not changed. A middle value such as 6,000 would fit the peaks; it needs Nei's OK.
+
+## 2026-11-30: Swap moved off the root EBS
+
+- Goal (Nei): no swap on the root volume; a small dedicated swap volume with 12,000 IOPS ("I'd rather things stayed in RAM").
+- New volume `vol-06e91139b9a30a714` (`Name=cron-data3-swap`): gp3, 24 GiB (the minimum size for 12,000 IOPS at 500 IOPS/GiB), 125 MB/s, encrypted with the same KMS key as root. Created and attached as `/dev/sdg` (`nvme2n1`) from `AnsibleTowerMinionProd`. It is not delete-on-termination.
+- `mkswap -L cron-data3-swap`, fstab line by UUID with `sw,pri=10,nofail` (backup `/var/tmp/fstab.bak-20261130-swapvol`), `swapon -a`.
+- `swapoff /swapfile` as unit `swapoff-swapfile-20261130` (8.5 min, 6.9 GiB moved), fstab line commented out, file deleted. Root has no swap files now.
+- After: load 38, IO "full" 6-8%, root disk about 1.8k IOPS (47% util), swap disk about 0.6k IOPS, 3.7 GiB of 24 GiB swap used.
+
+## 2026-11-30: Swap storm from billtext tests; ARC and swap resized
+
+- Symptom: load about 232 on 48 cores; IO and memory pressure "full" about 84%; CPU pressure 0. The ZFS pool disk (`nvme1n1`) was 16% busy. The root EBS (`nvme0n1`, holds the swap files) was at its 12,000 IOPS limit: 7.1k reads and 4.9k writes/s of about 4 KiB, 93% util, queue 56.
+- Cause: 74 `billtext_cleanup` pytest processes from Quentin threads (about 1-2 GiB each, many in rootless Docker; 36 had run 6-24 h) held 44.6 GiB of swap and 24 GiB RSS. Anon memory was only about 28 GiB of 185; the ARC (49 GiB, `c_max` 72 GiB) and the tests pushed the kernel to swap. 71 of 74 runs sat in D state.
+- At Nei's request:
+  - SIGKILL (exit 137, the OOM killer's signal) to the 35 Quentin pytest processes older than 6 h. List: `/var/tmp/quentin-stuck-pytest-20261130.{pids,txt}`.
+  - Messaged the 29 Quentin threads that ran these tests: run only targeted tests, one process, no `-n`, no background runs. Sent with pensaplexa's T3 client and a 15-min token, revoked after. Files: `/var/tmp/billtext-notice/`.
+  - `zfs_arc_max` 72 GiB to **48 GiB**, live and in `/etc/modprobe.d/90-cron-data3-zfs-20261101.conf` (backup in `/var/tmp`). 24 GiB was tried first and rejected: the ARC could not shrink below its pinned metadata (dnodes 17.4 GiB, data only 0.5 GiB), misses doubled and `arc_prune` used 1.35 cores. At 48 GiB `arc_prune` runs about 16/s.
+  - Swap 64 GiB to 16 GiB: `swapoff /swapfile2`, deleted it, commented it out in `/etc/fstab` (backup `/var/tmp/fstab.bak-20261130`). `vm.swappiness` 60 to 10 in `/etc/sysctl.d/90-cron-data3-swappiness.conf`.
+- After 20 min: load 88, IO "full" 7%, memory "full" under 1%, root disk about 2.5k IOPS, 101 GiB available.
+- Open: Quentin's slice has no memory limit, and nothing stops dozens of parallel billtext suites. The messages are guidance, not a limit.
+
+## 2026-11-30: CPU headroom for the system
+
+- Goal (Nei): Quentin's load must never take all CPU time from kernel threads, ssh, teleport and maintenance.
+- Before: no CPU cgroup limits; every slice at weight 100. `user-987.slice` (t3-quentin) used about 90% of all user CPU time since boot. CPU pressure was low (some 1-2%); the load of about 170 was disk and memory waits.
+- `systemctl set-property user-987.slice AllowedCPUs=0-45`: Quentin and everything it starts (T3, agents, rootless Docker, timers) run only on cores 0-45. Cores 46-47 stay free for everything else. Only Quentin is pinned, at Nei's request. Undo: `AllowedCPUs=`.
+- `systemctl set-property system.slice CPUWeight=200`: on a core that both want, system units get 2/3 and `user.slice` 1/3. Not 1000, because `cron.service` is the largest CPU user in `system.slice` (about 719k CPU-s in 33 days) and would get most of Quentin's share. Undo: `CPUWeight=`.
+- Both persist through drop-ins in `/etc/systemd/system.control/{user-987,system}.slice.d/`. Applied live; no T3 restart.
+- Quentin keeps root sudo, so work it starts as a system unit is outside the pin. Python's `os.cpu_count()` still reports 48.
+
+## 2026-11-29: Shared actacollecta git store maintenance
+
+- A stale `objects/maintenance.lock` (empty, from 2026-11-04) had stopped all automatic git maintenance in `/src/bare/QuorumUS/actacollecta`. Before: 357k loose objects (8.1 GiB), 163 packs, 78k loose refs, `show-ref --head` 1.6 s, `worktree list` 5.3 s (load about 215).
+- At Nei's request, followed the rollout in `docs/git-worktrees-at-scale/README.md` (uncommitted, research worktree `research-worktree-stora-785ad2ff80c238c3`):
+  - Snapshot `srcpool/src@pre-git-tuning-20261129` (ZFS tools are in `/opt/zfs/2.4.1/bin`, not on `PATH`). Last-resort only: rolling back discards every commit and ref written since, in every repository under `/src`. Destroy it after a few days; it pins the replaced packs.
+  - Store config: `gc.auto=0`, `maintenance.auto=false`, `gc.worktreePruneExpire=never`, `core.untrackedCache=true`. Revert any of them with `git config --unset`. Keep the first two: a full `git gc` at this worktree count runs out of memory.
+  - Removed the stale lock, a stale ref lock (`refs/heads/t3/710af1b6.lock`, 2026-11-17), and 13 worktree `index.lock` files from 2026-11-04 to 2026-11-25. All were empty, and no process held them or used their worktrees.
+  - `pack-refs --all`: 13 s, 78k loose refs to 6.
+  - `maintenance run --task=loose-objects` failed on a corrupt loose object, `8a03f707dd9f38d71ba90c212cba17457d803245`: 165 zero bytes, written by `t3-quentin` on 2026-11-27 01:17 UTC. It was the only non-zlib file among 205k loose objects. No pack, ref or commit written at that time contains it. Moved to `/var/tmp/git-corrupt-20261129/`.
+  - Then six passes (about 80 s each, up to 2.3 GB RSS) and `incremental-repack` with `commit-graph` (17 s). Loose objects 357k to 7, packs 163 to 154, multi-pack-index and commit-graph rewritten. Disk: packs 3.0 GB plus 8.1 GiB loose became 10.1 GB of packs.
+- After (load about 58): `show-ref --head` 0.08 s, `worktree list` 0.31 s, `fetch --dry-run` 1.5 s. `log --walk-reflogs --all` stayed at 39 s; packing does not help it, because the cost is the reflogs.
+- Added system units `actacollecta-git-maintenance.{service,timer}`: hourly, as `t3-cardoso-neto:src`, `UMask=0002`, `Nice=19`, idle I/O, 50 min timeout. They run only `pack-refs`, `loose-objects`, `incremental-repack` and `commit-graph`. Before each run, they delete a `maintenance.lock` older than 2 h and `tmp_obj_*`/`tmp_pack_*`/`tmp_idx_*` files older than 1 day, and log what they delete. Logs: `journalctl -u actacollecta-git-maintenance.service`. Disable with `systemctl disable --now actacollecta-git-maintenance.timer`.
+- Never run on this store: `git gc` in any form, `git maintenance run` without `--task=` (its default task is gc), `git maintenance start`, or a plain `git worktree prune`.
+
 ## 2026-11-29: Root disk full, Quentin's Docker pruned
 
 - Root (`/dev/nvme0n1p1`) was at 100% with 4.4 GiB free. The Datadog alert is still muted, so nobody was told.
@@ -18,6 +67,16 @@
   - `buildx` exists only in `~t3-quentin/.docker/cli-plugins`. The system `docker builder prune` falls back to the legacy builder and has no `--max-used-space`.
   - Logs: `sudo journalctl _UID=987 _SYSTEMD_USER_UNIT=docker-prune.service -o cat`.
 - At Nei's request, restarted `t3-cardoso-neto`'s rootless Docker. It took 16 s, and the API answers again. It stopped 12 dev containers that had run for 12 to 14 days and had no restart policy: `quorum-site-craft-ma-docket-merge-marker-*` (6), `quartzite-parity-*` (3), `quorum-site-census-newest-stats-year-*` (2) and `repair-recovery-az10842-20261111`. Their names are in `~t3-cardoso-neto/.local/state/docker-running-before-restart-20261129.txt`; `docker start $(cat <file>)` brings them back. After the restart: 63 images (53 GB, 33 GB unused), 46 stopped containers, 294 volumes (29 GB, 24 GB unused), 2.9 GB build cache. Then, at Nei's request ("nothing we can't rebuild"), pruned all stopped containers, all unused volumes (28.9 GB) and all unused images (52.1 GB) in that account. That includes the 12 dev containers, so the saved list no longer restores anything. Build cache (3.9 GB) was kept. Root: 295 GiB free (71%).
+- Second pass, at Nei's request. Nei's rule: T3 data and agent transcripts must never be deleted, so each delete was scanned for them first.
+  - `/webapps/virgil`: Virgil runs on Cron Data 1 (`cron-data`) since 2026-10-06. Nothing on cron-data3 used it, and `cron-data` already had all 30,846 video segments (same paths and sizes). Deleted everything except `.claude` (164 transcripts from 2026-09, found only here) and the `.claude.json*` files. About 13.5G freed. Then, at Nei's request ("delete anything that's virgil related"): moved `.claude` and `.claude.json*` (262M, 115 `.jsonl` files) to `/var/lib/preserved-transcripts/virgil-from-cron-data3` (root only), ran `userdel virgil` (its group went too), removed `/webapps/virgil` and the `virgil-*.log` files in `/var/log/vm-maintenance`. The "06:00 tool-update job" is the T3 scheduled task "Daily VM maintenance: cron-data3" in `t3-cardoso-neto` on cron-data2. Its runbook (`datachecks/.agents/skills/vm-updates/SKILL.md`) finds accounts at run time and does not name Virgil, so the task needed no change. Kept: the `QuorumUS/virgil` source mirror in `/src/bare` and `/src/read` (2 MB, like the other 99 QuorumUS repos), because `/srv/t3code/cardoso-neto/src/QuorumUS/virgil` is a worktree of it.
+  - `/var/tmp`: emptied, except the `systemd-private-*` folders and six folders that changed in the last 24 h (`*-person-merge`, `me-senate-people-records`, `git-corrupt-20261129`). `quentin-5106-audit` (19 Codex and Claude transcripts, 8 databases) was moved to `/var/lib/preserved-transcripts/quentin-5106-audit-from-var-tmp`.
+  - `/tmp`: `/root/tmp-cleanup-20261129.py` (transient unit `tmp-cleanup-20261129`) deleted files not owned by `nei` after 2 days and `nei`'s after 7: 301,963 files, 36.3 GiB. It skips sockets, systemd and snap private folders, open files and files with transcript markers. The 14 files it kept are hearing JSON that only looks like a transcript.
+  - Quentin's clones: deleted the 114 git clones in `~t3-quentin/upstream/QuorumUS`. Nei's design keeps clones only under `/src/bare/*/*` and uses worktrees of them. The 4 entries that are not clones stay (`quorum_data`, `logs`, `quorum-site-wt`, an apply receipt).
+  - Not deleted: `/var/lib/cron-data3-zfs-20261101`. It is the state directory of `srcpool-telemetry.service` and `cron-data3-zfs-storage.service`, and its 11G is the 2026-11-01 `statev2.sqlite` copies of all three T3 accounts.
+  - Result: 426 GiB free (58%).
+- During the deletes, load was about 800. The cause was memory, not I/O from the deletes: memory PSI "full" was about 82%, swap was full (15/15 GiB), and `user-987.slice` used 75.8 GiB plus 13 GiB of swap, with no cgroup limit. The deletes were not the cause: 113 tasks were in D state, among them 61 `python` and 43 `pytest` processes of Quentin's, plus `billtext-cleanup` runs. Slab was 93 GiB (53 GiB reclaimable) and the ARC 42.6 GiB.
+- At Nei's request, made swap four times larger: added a 48 GiB `/swapfile2` (`fallocate`, `mkswap`, `swapon`, and a line in `/etc/fstab`), so swap is now 64 GiB. The full 16 GiB `/swapfile` stays, because turning it off under this memory pressure is not safe. Memory PSI "full" was about 60% at that time.
+- At Nei's request, removed Quasar's npm cache (`~t3-quasar/.npm/_cacache`, 5.5G, and `_logs`). `_npx` (389M) stays, because `npx` runs packages from it.
 
 ## 2026-11-27: Removed the private-gateway Claude instance
 

@@ -329,3 +329,11 @@ These are host-level dependencies; the host also runs services outside the T3 ac
 - Confirmed existing cron jobs for CLI, T3, Node/npm, and uv upgrades.
   Node is managed with `n` under `~/.local`.
   Repository maintenance runs `git fetch -p` every four hours, so changed instructions still require checkout updates.
+
+## 2026-12-05: Out of memory, and a stuck reference checkout
+
+- The VM ran out of memory (about 87 Quentin sessions, then 73 Quasar intakes that Pensaplexa relaunched at once), stopped answering, and was rebooted.
+  Pensaplexa now relaunches at most 3 intakes a minute, and only for findings from the last day (QuorumUS/actacollecta#27863).
+- `/src/read/QuorumUS/actacollecta` had stayed at a 2026-12-02 commit: a stale index entry made an unlocked git-annex PDF look modified, and `update-src` skipped dirty checkouts.
+  `update-src` now forces each read-only reference checkout to its target (super-system-stuff `83df651`); untracked and ignored files stay.
+  Installed as `/usr/local/bin/update-src.pre-cron-data3-zfs-20261101`; the old copy is `.bak-20261205` beside it.

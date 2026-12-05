@@ -1,11 +1,11 @@
 model_provider = "openai"
 agents.max_concurrent_threads_per_session = 100
 personality = "pragmatic"
-model = "gpt-6-astra"
-model_reasoning_effort = "medium"
+model = "gpt-6.2-sol"
+model_reasoning_effort = "xhigh"
 model_verbosity = "low"
 approvals_reviewer = "user"
-service_tier = "default"
+service_tier = "fast"
 
 [projects."/home/nei/rabbit/codex"]
 trust_level = "trusted"
@@ -76,6 +76,198 @@ trust_level = "trusted"
 [projects."/home/nei/cardoso-neto/agent-logs"]
 trust_level = "trusted"
 
+[projects."/tmp/skill-probe.yBim"]
+trust_level = "trusted"
+
+[projects."/tmp/log-report-_fiqd9s4"]
+trust_level = "trusted"
+
+[projects."/tmp/log-report-yd1nemcs"]
+trust_level = "trusted"
+
+[projects."/tmp/log-report-0za8hzwi"]
+trust_level = "trusted"
+
+[projects."/tmp/todo-uowk17hs"]
+trust_level = "trusted"
+
+[projects."/tmp/todo-45q8d3uu"]
+trust_level = "trusted"
+
+[projects."/tmp/dupes-rjx23qle"]
+trust_level = "trusted"
+
+[projects."/tmp/settle-expenses-qc144u25"]
+trust_level = "trusted"
+
+[projects."/tmp/md-toc-v8w0c_m5"]
+trust_level = "trusted"
+
+[projects."/tmp/md-toc-t5j9r7b5"]
+trust_level = "trusted"
+
+[projects."/tmp/settle-expenses-362220fi"]
+trust_level = "trusted"
+
+[projects."/tmp/log-report-i_6u5bk3"]
+trust_level = "trusted"
+
+[projects."/tmp/dupes-uo0prmqi"]
+trust_level = "trusted"
+
+[projects."/tmp/dupes-x_5z4l2o"]
+trust_level = "trusted"
+
+[projects."/tmp/log-report-lu9_3toi"]
+trust_level = "trusted"
+
+[projects."/tmp/log-report-u6__79lk"]
+trust_level = "trusted"
+
+[projects."/tmp/md-toc-ybi6e6ms"]
+trust_level = "trusted"
+
+[projects."/tmp/md-toc-r9v7req0"]
+trust_level = "trusted"
+
+[projects."/tmp/settle-expenses-pjjz5s14"]
+trust_level = "trusted"
+
+[projects."/tmp/settle-expenses-6vmerzvv"]
+trust_level = "trusted"
+
+[projects."/tmp/todo-cqgda16l"]
+trust_level = "trusted"
+
+[projects."/tmp/todo-hcv4p_fi"]
+trust_level = "trusted"
+
+[projects."/tmp/dupes-u758t4l3"]
+trust_level = "trusted"
+
+[projects."/tmp/dupes-ypes4_az"]
+trust_level = "trusted"
+
+[projects."/tmp/log-report-jgx_bzpq"]
+trust_level = "trusted"
+
+[projects."/tmp/log-report-81eei4_d"]
+trust_level = "trusted"
+
+[projects."/tmp/md-toc-d0ywrcbq"]
+trust_level = "trusted"
+
+[projects."/tmp/md-toc-8ttswggy"]
+trust_level = "trusted"
+
+[projects."/tmp/settle-expenses-syv912ly"]
+trust_level = "trusted"
+
+[projects."/tmp/settle-expenses-83hjto88"]
+trust_level = "trusted"
+
+[projects."/tmp/todo-tlqu9762"]
+trust_level = "trusted"
+
+[projects."/tmp/todo-0nrbib1a"]
+trust_level = "trusted"
+
+[projects."/home/nei/upstream/pingdotgg/t3code"]
+trust_level = "trusted"
+
+[projects."/home/nei/quorum/actacollecta/.claude/worktrees/agent-a1f2932bd3268a247"]
+trust_level = "trusted"
+
+[projects."/home/nei/.t3/worktrees/actacollecta/t3-7e9ae757"]
+trust_level = "trusted"
+
+[projects."/home/nei/.t3/worktrees/actacollecta/t3-196c6eef"]
+trust_level = "trusted"
+
+[projects."/home/nei/.t3/worktrees/actacollecta/t3-7a7f3f61"]
+trust_level = "trusted"
+
+[projects."/home/nei/.t3/worktrees/actacollecta/t3-e160fc58"]
+trust_level = "trusted"
+
+[projects."/home/nei/.t3/worktrees/actacollecta/t3-8ed22e84"]
+trust_level = "trusted"
+
+[projects."/home/nei/.t3/worktrees/actacollecta/t3-aba4ed8e"]
+trust_level = "trusted"
+
+[projects."/home/nei/.t3/worktrees/actacollecta/t3-7ebab2d1"]
+trust_level = "trusted"
+
+[projects."/home/nei/.t3/worktrees/actacollecta/t3-33f6fb33"]
+trust_level = "trusted"
+
+[projects."/home/nei/.t3/worktrees/actacollecta/t3-1e82ab84"]
+trust_level = "trusted"
+
+[projects."/home/nei/.t3/worktrees/actacollecta/t3-0b190ef9"]
+trust_level = "trusted"
+
+[projects."/home/nei/.t3/worktrees/actacollecta/t3-a7a30260"]
+trust_level = "trusted"
+
+[projects."/home/nei/.t3/worktrees/actacollecta/t3-b755918f"]
+trust_level = "trusted"
+
+[projects."/home/nei/.t3/worktrees/actacollecta/t3-6658f421"]
+trust_level = "trusted"
+
+[projects."/home/nei/.t3/worktrees/actacollecta/t3-8fe9fab0"]
+trust_level = "trusted"
+
+[projects."/home/nei/.t3/worktrees/actacollecta/t3-c50d5537"]
+trust_level = "trusted"
+
+[projects."/home/nei/.t3/worktrees/actacollecta/t3-3e62c703"]
+trust_level = "trusted"
+
+[projects."/home/nei/.t3/worktrees/actacollecta/t3-1173ae91"]
+trust_level = "trusted"
+
+[projects."/home/nei/.t3/worktrees/actacollecta/t3-0292b212"]
+trust_level = "trusted"
+
+[projects."/home/nei/.t3/worktrees/actacollecta/t3-df18e810"]
+trust_level = "trusted"
+
+[projects."/home/nei/.t3/worktrees/actacollecta/t3-a202355e"]
+trust_level = "trusted"
+
+[projects."/home/nei/.t3/worktrees/actacollecta/t3-d2f70381"]
+trust_level = "trusted"
+
+[projects."/home/nei/.t3/worktrees/actacollecta/t3-7877f738"]
+trust_level = "trusted"
+
+[projects."/home/nei/.t3/worktrees/actacollecta/t3-35b746c8"]
+trust_level = "trusted"
+
+[projects."/home/nei/.t3/worktrees/actacollecta/t3-7b8d8e6a"]
+trust_level = "trusted"
+
+[projects."/home/nei/.t3/worktrees/actacollecta/t3-27fd8a7a"]
+trust_level = "trusted"
+
+[projects."/home/nei/.t3/worktrees/actacollecta/t3-1efda5f1"]
+trust_level = "trusted"
+
+[projects."/home/nei/.t3/worktrees/actacollecta/t3-067b132e"]
+trust_level = "trusted"
+
+[projects."/home/nei/.t3/worktrees/actacollecta/t3-60f805bd"]
+trust_level = "trusted"
+
+[projects."/home/nei/.t3/worktrees/actacollecta/t3-c257c379"]
+trust_level = "trusted"
+
+[projects."/home/nei/neurohive/agents/bittorrent"]
+trust_level = "trusted"
+
 [notice.model_migrations]
 "gpt-5.3-codex" = "gpt-5.4"
 "gpt-5.6-sol" = "gpt-6-sol"
@@ -90,6 +282,7 @@ screen_reader_detection_done = true
 "gpt-5.5" = 4
 "gpt-5.6-sol" = 4
 gpt-6-astra = 4
+"gpt-6.1-sol" = 4
 
 
 [features]

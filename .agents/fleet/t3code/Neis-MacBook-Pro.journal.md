@@ -10,6 +10,18 @@
   - Fix (2026-11-29): both instances set `AGY_CLI_FORCE_FILE_TOKEN_STORAGE=1` in their T3 environment. Tested on a throwaway profile: without it, an empty profile signed in from the Keychain; with it, `agy` asked for a sign-in. Settings backup: `settings.json.before-agy-file-tokens-*`.
 - T3 0.1.13 no longer shows Antigravity limits (upstream #43026, 2026-11-25).
 
+## 2026-11-23: AC idle sleep disabled
+
+- The Pixel lost the Mac on every route: T3 Connect, LAN, and Tailscale.
+- Cause: `pmset` AC `sleep 70` put the Mac into idle sleep about 70 minutes after the display turned off, even with the lid open and an external display attached.
+  - After that it cycled DarkWake -> Maintenance Sleep about every 17 minutes; the tunnel came up only during those wakes.
+  - T3's `caffeinate -i` assertion does not hold the Mac awake once it has gone to sleep.
+  - Inbound SSH woke the Mac over Wi-Fi, so diagnosing it made the problem look fixed.
+- Ran `sudo pmset -c sleep 0`; battery settings unchanged. Revert with `sudo pmset -c sleep 70`.
+  - The change applies only after a full wake; the Mac kept its sleep cycle until `caffeinate -u -t 3` over SSH caused one.
+  - T3's `event loop stalled for ~65000 ms` and the app's "froze for 65s" were that sleep, not load.
+- DHCP gave the Mac a new LAN address (`.136` -> `.135`); the T3 app found it again without help.
+
 ## 2026-10-21: Stalled inference-proxy tunnel recovered
 
 - Found the Mac's SSH tunnel listening on `127.0.0.1:8317` but returning no data in repeated 4-10 second HTTP probes.

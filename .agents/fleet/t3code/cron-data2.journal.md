@@ -44,3 +44,4 @@
 - Installed the shared `update-src` from super-system-stuff: it forces each read-only reference checkout to its target instead of skipping one that `git status` calls dirty; untracked and ignored files stay.
   It keeps this host's ZFS zero-object stopgap (QuorumUS/actacollecta#24745), now in the shared copy too.
   Old copy: `/usr/local/bin/update-src.bak.20261205`. Reached from cron-data3 as root (`/root/.ssh/cron-mesh.conf`).
+- Installed super-system-stuff `130962c`: `writable_tree` opens a tracked `__pycache__` the maintainer owns. `src-update.service` passed after it.

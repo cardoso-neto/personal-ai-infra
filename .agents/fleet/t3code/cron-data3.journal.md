@@ -337,3 +337,10 @@ These are host-level dependencies; the host also runs services outside the T3 ac
 - `/src/read/QuorumUS/actacollecta` had stayed at a 2026-12-02 commit: a stale index entry made an unlocked git-annex PDF look modified, and `update-src` skipped dirty checkouts.
   `update-src` now forces each read-only reference checkout to its target (super-system-stuff `83df651`, plus cron-data2's ZFS zero-object stopgap); untracked and ignored files stay.
   Installed as `/usr/local/bin/update-src.pre-cron-data3-zfs-20261101`; the old copy is `.bak-20261205` beside it.
+- `QuorumUS/quartzite` reference updates failed ("Needed a single revision"): `src.referenceBranch` was `main`, but its branch is `master`.
+  Unset it, so `update-src` follows origin's HEAD.
+- Removed 6 repositories that GitHub no longer has from `/src/bare` and `/src/read`: `QuorumUS/{recipes,django-common,cloudwatch-to-slack,devops-take-home-test,hacktj-examples,ym-api}`.
+  Mirror backups are on mp600 in `~/upstream/QuorumUS/<repo>.git`.
+- `QuorumUS/quorum-cs` tracks bytecode in `__pycache__`, and `update-src` could not replace it.
+  `writable_tree` now opens each directory the maintainer owns, `__pycache__` included (super-system-stuff `130962c`); installed here and on cron-data2.
+  A full `update-src` run now has no failures.

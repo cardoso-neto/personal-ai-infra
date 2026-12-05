@@ -38,3 +38,9 @@
 - Template system units `git-store-maintenance@.{service,timer}`. The instance is the escaped store path (`systemd-escape --path /src/bare/QuorumUS/actacollecta`). They run hourly, as `t3-questor:src`, `UMask=0002`, `Nice=19`, idle I/O, 50 min timeout, and run only `pack-refs`, `loose-objects`, `incremental-repack` and `commit-graph`. Before each run, they delete a `maintenance.lock` older than 2 h and temp object files older than 1 day. Add a store with `systemctl enable --now git-store-maintenance@$(systemd-escape --path <store>).timer`. Logs: `journalctl -u 'git-store-maintenance@*'`.
 - After two runs (1-5 s each): loose objects near 0; packs actacollecta 23 to 6, quorum-site 60 to 27, t3code 165 to 133 (it drops further each run). actacollecta `show-ref --head` 0.04 s.
 - Never run on these stores: `git gc` in any form, `git maintenance run` without `--task=`, `git maintenance start`, or a plain `git worktree prune`.
+
+## 2026-12-05: update-src forces read-only reference checkouts
+
+- Installed the shared `update-src` from super-system-stuff: it forces each read-only reference checkout to its target instead of skipping one that `git status` calls dirty; untracked and ignored files stay.
+  It keeps this host's ZFS zero-object stopgap (QuorumUS/actacollecta#24745), now in the shared copy too.
+  Old copy: `/usr/local/bin/update-src.bak.20261205`. Reached from cron-data3 as root (`/root/.ssh/cron-mesh.conf`).
